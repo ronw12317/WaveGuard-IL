@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WaveGuard IL | תמיכה בהחלטות בתרחיש צונאמי</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true">W</div>
+  <div><h1>WaveGuard IL</h1><p>תמיכה בהחלטות בתרחיש צונאמי · חוף הים התיכון</p></div>
+  <span class="demo">פרויקט הדגמה, לא מערכת רשמית</span>
+  <button id="help" class="help" aria-haspopup="dialog"><b aria-hidden="true">?</b>עזרה</button>
+  <div class="pill" id="pill" role="status"><i></i><span id="pillText">מתחבר...</span></div>
+</header>
+<div class="app">
+  <aside aria-label="לוח בקרה">
+    <div class="notice err" id="error" role="alert" hidden>
+      <span id="errorText"></span> <button id="retry">נסה שוב</button>
+    </div>
+
+    <section>
+      <div class="seg" role="group" aria-label="סוג תרחיש">
+        <button data-mode="wave" class="active" aria-pressed="true">לפי גובה גל</button>
+        <button data-mode="quake" aria-pressed="false">לפי רעידת אדמה</button>
+      </div>
+
+      <div id="modeQuake" hidden>
+        <label class="field">רעידות אחרונות באזור (USGS)
+          <select id="recent"><option value="">טוען...</option></select></label>
+        <label class="field">תרחישים לדוגמה
+          <select id="examples"><option value="">בחירה...</option></select></label>
+        <div class="grid2">
+          <label class="field">עוצמה (Mw)<input id="qMag" type="number" min="0" max="9.5" step="0.1" value="7.5"></label>
+          <label class="field">עומק (ק״מ)<input id="qDepth" type="number" min="0" max="700" step="1" value="20"></label>
+          <label class="field">קו רוחב<input id="qLat" type="number" min="30.8" max="38" step="0.01" value="34.4"></label>
+          <label class="field">קו אורך<input id="qLon" type="number" min="19" max="36.25" step="0.01" value="32.3"></label>
+        </div>
+        <button id="pick" class="ghost" aria-pressed="false">בחירת מוקד על המפה</button>
+        <button id="calc" class="primary">חישוב סיכון וזמני הגעה</button>
+        <div id="quakeResult" aria-live="polite"></div>
+      </div>
+
+      <div id="modeWave">
+        <label for="h" class="big"><span id="hVal">5.0</span> מטר <small>גובה הגל בקו החוף</small></label>
+        <input id="h" type="range" min="0" max="30" step="0.5" value="5">
+        <div class="presets">
+          <button data-h="3">קל<br>3 מ׳</button><button data-h="8">בינוני<br>8 מ׳</button>
+          <button data-h="15">חמור<br>15 מ׳</button><button data-h="25">קיצוני<br>25 מ׳</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="hero" aria-live="polite">
+      <span>תושבים לפינוי (הערכה)</span>
+      <b id="cPeople">-</b>
+      <small id="cPeopleNote"></small>
+    </section>
+
+    <section class="kpis">
+      <div class="kpi red"><b id="cE">-</b><span>פינוי מיידי</span></div>
+      <div class="kpi part"><b id="cP">-</b><span>פינוי חלקי</span></div>
+      <div class="kpi yellow"><b id="cS">-</b><span>המתנה</span></div>
+      <div class="kpi"><b id="cKm">-</b><span>ק״מ כביש סגורים</span></div>
+      <div class="kpi"><b id="cB">-</b><span>נקודות חסימה</span></div>
+      <div class="kpi green"><b id="cF">-</b><span>בטוחים</span></div>
+    </section>
+    <div class="notice" id="notice" hidden>נתוני הכבישים עוד לא נבנו. הריצו <code dir="ltr">python scripts/build_roads.py</code> ורעננו.</div>
+
+    <section>
+      <div class="tabs" role="group" aria-label="רשימות">
+        <button data-tab="evacuate_now">פינוי מיידי</button><button data-tab="partial">פינוי חלקי</button>
+        <button data-tab="standby">המתנה</button><button data-tab="police">חסימות</button>
+      </div>
+      <div id="list"></div>
+    </section>
+
+    <section class="toggles">
+      <h2>שכבות במפה</h2>
+      <label><input type="checkbox" data-layer="settlements" checked><i class="dot red"></i>יישובים</label>
+      <label><input type="checkbox" data-layer="flooded" checked><i class="line red"></i>כבישים מוצפים (סגורים)</label>
+      <label><input type="checkbox" data-layer="corridors" checked><i class="line green"></i>צירי פינוי פתוחים</label>
+      <label><input type="checkbox" data-layer="cutoff" checked><i class="line gray"></i>כבישים יבשים אך מנותקים</label>
+      <label><input type="checkbox" data-layer="blocks" checked><i class="stop mini"></i>נקודות חסימה למשטרה</label>
+      <label><input type="checkbox" data-layer="heat"><i class="line relief"></i>תבליט גבהים</label>
+    </section>
+
+    <footer>מודל מפושט (מפלס הצפה ועליית גל משוערת), לא סימולציה הידרודינמית. מספר המפונים מניח פיזור אחיד של
+      התושבים בשטח הבנוי, ואינו כולל מבקרים בחוף. נתונים: OpenStreetMap, למ״ס (2022), AWS Terrain Tiles, USGS.</footer>
+  </aside>
+  <main id="map" dir="ltr" aria-label="מפה"></main>
+</div>
+<dialog id="helpBox" aria-labelledby="helpTitle">
+  <div class="help-head">
+    <h2 id="helpTitle">איך משתמשים במערכת?</h2>
+    <button id="helpClose" aria-label="סגירת העזרה">✕</button>
+  </div>
+  <video id="helpVideo" src="help.mp4" controls playsinline preload="none" aria-label="סרטון הסבר על הממשק, כשתי דקות, עם קריינות וכתוביות"></video>
+  <p id="helpError" class="notice err" role="alert" hidden>לא ניתן לטעון את הסרטון. ההסבר הקצר נמצא כאן למטה.</p>
+  <ul>
+    <li><b>לפי גובה גל:</b> בוחרים גובה גל בחוף ורואים מי צריך להתפנות ואילו כבישים נסגרים.</li>
+    <li><b>לפי רעידת אדמה:</b> בוחרים רעידה שכבר התרחשה ומקבלים דרגת איום וזמן הגעה לכל עיר. המערכת לא חוזה רעידות.</li>
+    <li><b>הצבעים:</b> אדום לפינוי מיידי, אדום-לבן לפינוי חלקי, צהוב להמתנה וירוק לבטוח.</li>
+    <li><b>פרטים על יישוב:</b> לחיצה עליו ברשימה או במפה.</li>
+  </ul>
+</dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
