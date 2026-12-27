@@ -2,7 +2,8 @@ import math
 
 import pytest
 
-from app.model.quake import Quake, SeaGrid, Threat, analyze_quake, threat_level, wave_height_range
+from app.model.quake import (Quake, SeaGrid, Threat, analyze_quake, keep_main_sea, threat_level,
+                             wave_height_range)
 
 N, I, A, W = Threat.NONE, Threat.INFORMATION, Threat.ADVISORY, Threat.WATCH
 
@@ -54,3 +55,8 @@ def test_no_threat_gives_no_wave():
 def test_outside_the_model_area():
     with pytest.raises(ValueError):
         analyze_quake(Quake(50, 31, 8, 10), flat_sea(), [(32, 33)])
+
+
+def test_only_the_main_sea_is_kept():
+    # the left sea touches itself diagonally; the lake on the right is separate
+    assert keep_main_sea([[9, 0, 0, 0], [0, 9, 0, 5], [0, 9, 0, 5]]) == [[9, 0, 0, 0], [0, 9, 0, 0], [0, 9, 0, 0]]

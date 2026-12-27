@@ -38,3 +38,11 @@ def test_travel_time_of_the_1956_aegean_tsunami():
     r = analyze_quake(Quake(36.7, 25.8, 7.7, 25), data.sea_grid(), [(32.83, 34.97), (32.08, 34.76)])
     assert r["arrival_min"][0] == pytest.approx(126, rel=0.15)
     assert r["arrival_min"][1] == pytest.approx(132, rel=0.15)
+
+
+@pytest.mark.parametrize("name, lat, lon", [
+    ("Dead Sea", 31.5, 35.5), ("Jordan Valley", 32.5, 35.5), ("Sea of Galilee", 32.8, 35.6)])
+def test_land_below_sea_level_is_not_sea(name, lat, lon):
+    # 40-100 km from the Mediterranean and not above 6.5: the official table says no message
+    r = analyze_quake(Quake(lat, lon, 6.3, 10), data.sea_grid(), [(32.08, 34.76)])
+    assert r["inland_km"] > 40 and r["threat"] == "none"

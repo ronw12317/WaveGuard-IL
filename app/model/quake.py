@@ -140,6 +140,32 @@ class SeaGrid:
         return t
 
 
+def keep_main_sea(depth: list[list[int]]) -> list[list[int]]:
+    """Keep only the largest connected body of water (flood fill) and turn the rest into land.
+
+    "Below sea level" is not the same as "sea": the Dead Sea, the Jordan Valley and the
+    Sea of Galilee are below zero but a wave cannot travel from them to the Mediterranean.
+    """
+    rows, cols = len(depth), len(depth[0])
+    main: set[tuple[int, int]] = set()
+    seen: set[tuple[int, int]] = set()
+    for start in ((i, j) for i in range(rows) for j in range(cols)):
+        if start in seen or depth[start[0]][start[1]] <= 0:
+            continue
+        body, stack = {start}, [start]
+        while stack:
+            i, j = stack.pop()
+            for y in range(max(0, i - 1), min(rows, i + 2)):
+                for x in range(max(0, j - 1), min(cols, j + 2)):
+                    if depth[y][x] > 0 and (y, x) not in body:
+                        body.add((y, x))
+                        stack.append((y, x))
+        seen |= body
+        if len(body) > len(main):
+            main = body
+    return [[d if (i, j) in main else 0 for j, d in enumerate(row)] for i, row in enumerate(depth)]
+
+
 def load_sea_grid(path: str | Path) -> SeaGrid:
     with open(path, encoding="utf-8") as f:
         g = json.load(f)
